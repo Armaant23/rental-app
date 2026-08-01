@@ -1,42 +1,58 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <ContentPage
+    x:Class="StarterApp.Views.AddItemPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    x:Class="StarterApp.Views.AddItemPage"
     Title="Add Item">
 
     <ScrollView>
 
-<!--! Main page layout -->
         <VerticalStackLayout Padding="20" Spacing="15">
 
+            <!-- page title -->
             <Label
-                Text="Add New Item"
+                FontAttributes="Bold"
                 FontSize="24"
-                FontAttributes="Bold" />
+                Text="Add New Item" />
 
+            <!-- item title -->
             <Entry
                 Placeholder="Title"
                 Text="{Binding TitleText}" />
 
+            <!-- item description -->
             <Editor
-                Placeholder="Description"
                 HeightRequest="100"
+                Placeholder="Description"
                 Text="{Binding Description}" />
 
+            <!-- item category -->
             <Entry
                 Placeholder="Category"
                 Text="{Binding Category}" />
 
+            <!-- item price -->
             <Entry
-                Placeholder="Price Per Day"
                 Keyboard="Numeric"
+                Placeholder="Price Per Day"
                 Text="{Binding PriceText}" />
 
+            <!-- item location -->
+            <Entry
+                Placeholder="Location"
+                Text="{Binding LocationName}" />
+
+            <!-- shows errors -->
+            <Label
+                IsVisible="{Binding HasError}"
+                Text="{Binding ErrorMessage}"
+                TextColor="Red" />
+
+            <!-- saves the item -->
             <Button
-                Text="Save Item"
-                Command="{Binding SaveItemCommand}" />
+                Command="{Binding SaveItemCommand}"
+                Text="Save Item" />
 
         </VerticalStackLayout>
 

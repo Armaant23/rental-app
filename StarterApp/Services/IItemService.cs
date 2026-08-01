@@ -4,17 +4,18 @@ namespace StarterApp.Services;
 
 public interface IItemService
 {
-    //gets saved items
+    // gets all items
     Task<List<Item>> GetItemsAsync();
 
-    // gets item witg id
-    Task<Item?> GetItemByIdAsync(int id);   
-    // saves new item
+    // gets one item
+    Task<Item?> GetItemByIdAsync(int id);
+
+    // saves an item
     Task AddItemAsync(Item item);
 
-// deletes item 
-    Task DeleteItemAsync(int id);
+    // deletes an item
+    Task<bool> DeleteItemAsync(int id, int userId);
 
-// updates item details
-  Task UpdateItemAsync(Item item);
+    // updates an item
+    Task<bool> UpdateItemAsync(Item item, int userId);
 }

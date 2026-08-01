@@ -1,91 +1,85 @@
-using Microsoft.EntityFrameworkCore;
-using StarterApp.Database.Data;
+using StarterApp.Database.Data.Repositories;
 using StarterApp.Database.Models;
 
 namespace StarterApp.Services;
 
-
 public class ItemService : IItemService
 {
-    private readonly AppDbContext _db;
-// db connection
-    public ItemService(AppDbContext db)
+    private readonly IRepository<Item> _itemRepository;
+
+    // gets the repository
+    public ItemService(IRepository<Item> itemRepository)
     {
-        _db = db;
+        _itemRepository = itemRepository;
     }
 
-    // loads all items that are saved db
+    // gets all items
     public async Task<List<Item>> GetItemsAsync()
     {
-        var items = await _db.Items
-            .Include(i => i.Owner)
-            .ToListAsync();
-
-        return items;
+        return await _itemRepository.GetAllAsync();
     }
 
-        // gets one item by id
+    // gets one item
     public async Task<Item?> GetItemByIdAsync(int id)
     {
-        var item = await _db.Items
-            .Include(i => i.Owner)
-            .FirstOrDefaultAsync(i => i.Id == id);
-
-        return item;
+        return await _itemRepository.GetByIdAsync(id);
     }
 
-    // saves new item
+    // saves an item
     public async Task AddItemAsync(Item item)
     {
-        _db.Items.Add(item);
-        await _db.SaveChangesAsync();
+        await _itemRepository.AddAsync(item);
     }
 
-    // deletes item from database
-    public async Task DeleteItemAsync(int id)
+    // deletes an item
+    public async Task<bool> DeleteItemAsync(int id, int userId)
     {
-        var item = await _db.Items.FindAsync(id);
+        // gets the saved item
+        var item = await _itemRepository.GetByIdAsync(id);
 
-        if (item != null)
+        // stops if the item is missing
+        if (item == null)
         {
-            _db.Items.Remove(item);
-
-            await _db.SaveChangesAsync();
+            return false;
         }
+
+        // checks the owner
+        if (item.OwnerId != userId)
+        {
+            return false;
+        }
+
+        await _itemRepository.DeleteAsync(id);
+
+        return true;
     }
 
-
-// updates existing item
-public async Task UpdateItemAsync(Item item)
-{
-    _db.Items.Update(item);
-
-    await _db.SaveChangesAsync();
-}
-
-// approves rental request
-
-    public async Task ApproveRentalAsync(int rentalId)
+    // updates an item
+    public async Task<bool> UpdateItemAsync(Item item, int userId)
     {
-        var rental = await _db.Rentals.FindAsync(rentalId);
+        // gets the saved item
+        var savedItem = await _itemRepository.GetByIdAsync(item.Id);
 
-        if (rental != null)
+        // stops if the item is missing
+        if (savedItem == null)
         {
-            rental.Status = "Approved ";
-
-            await _db.SaveChangesAsync();
+            return false;
         }
-    }
 
-    // rejects rental request
-    public async Task RejectRentalAsync(int rentalId)
-    {
-        var rental = await _db.Rentals.FindAsync(rentalId);
-        if (rental != null)
+        // checks the owner
+        if (savedItem.OwnerId != userId)
         {
-            rental.Status = "Rejected ";
-
-            await _db.SaveChangesAsync();
+            return false;
         }
+
+        // changes the item details
+        savedItem.Title = item.Title;
+        savedItem.Description = item.Description;
+        savedItem.Category = item.Category;
+        savedItem.PricePerDay = item.PricePerDay;
+
+        await _itemRepository.UpdateAsync(savedItem);
+
+        return true;
     }
 }

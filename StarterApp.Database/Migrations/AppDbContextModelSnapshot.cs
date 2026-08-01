@@ -120,6 +120,40 @@ namespace StarterApp.Database.Migrations
                     b.ToTable("rentals");
                 });
 
+            modelBuilder.Entity("StarterApp.Database.Models.Review", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Comment")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RentalId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ReviewerId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RentalId");
+
+                    b.HasIndex("ReviewerId");
+
+                    b.ToTable("reviews");
+                });
+
             modelBuilder.Entity("StarterApp.Database.Models.Role", b =>
                 {
                     b.Property<int>("Id")
@@ -274,6 +308,25 @@ namespace StarterApp.Database.Migrations
                     b.Navigation("Item");
 
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("StarterApp.Database.Models.Review", b =>
+                {
+                    b.HasOne("StarterApp.Database.Models.Rental", "Rental")
+                        .WithMany()
+                        .HasForeignKey("RentalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("StarterApp.Database.Models.User", "Reviewer")
+                        .WithMany()
+                        .HasForeignKey("ReviewerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Rental");
+
+                    b.Navigation("Reviewer");
                 });
 
             modelBuilder.Entity("StarterApp.Database.Models.UserRole", b =>

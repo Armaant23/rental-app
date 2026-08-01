@@ -7,29 +7,44 @@ namespace StarterApp.ViewModels;
 public class RentalsViewModel : BaseViewModel
 {
     private readonly IRentalService _rentalService;
+    private readonly IAuthenticationService _authenticationService;
 
     public ObservableCollection<Rental> IncomingRentals { get; set; } = new();
 
     public ObservableCollection<Rental> OutgoingRentals { get; set; } = new();
 
-    // connects rental service
-    public RentalsViewModel(IRentalService rentalService)
+    // gets the services
+    public RentalsViewModel(
+        IRentalService rentalService,
+        IAuthenticationService authenticationService)
     {
         _rentalService = rentalService;
+        _authenticationService = authenticationService;
 
         Title = "Rentals";
     }
 
-
-
-// loads rental requests
+    // loads the rentals
     public async Task LoadRentals()
     {
+        ClearError();
+
+        // gets the logged in user
+        var currentUser = _authenticationService.CurrentUser;
+
+        // stops if there is no user
+        if (currentUser == null)
+        {
+            SetError("You need to log in.");
+            return;
+        }
+
         IncomingRentals.Clear();
         OutgoingRentals.Clear();
 
-        var incoming = await _rentalService.GetIncomingRequestsAsync(1);
-        var outgoing = await _rentalService.GetOutgoingRequestsAsync(1);
+        // gets the correct rentals
+        var incoming = await _rentalService.GetIncomingRequestsAsync(currentUser.Id);
+        var outgoing = await _rentalService.GetOutgoingRequestsAsync(currentUser.Id);
 
         foreach (var rental in incoming)
         {
@@ -42,20 +57,60 @@ public class RentalsViewModel : BaseViewModel
         }
     }
 
-
-     // approve rental request
+    // approves a rental
     public async Task ApproveRental(int rentalId)
     {
-        await _rentalService.ApproveRentalAsync(rentalId);
+        ClearError();
+
+        // gets the logged in user
+        var currentUser = _authenticationService.CurrentUser;
+
+        // stops if there is no user
+        if (currentUser == null)
+        {
+            SetError("You need to log in.");
+            return;
+        }
+
+        var rentalApproved = await _rentalService.ApproveRentalAsync(
+            rentalId,
+            currentUser.Id);
+
+        // shows an error if the user is not the owner
+        if (!rentalApproved)
+        {
+            SetError("Only the owner can approve this rental.");
+            return;
+        }
 
         await LoadRentals();
     }
 
-
-    // reject rental request
+    // rejects a rental
     public async Task RejectRental(int rentalId)
     {
-        await _rentalService.RejectRentalAsync(rentalId);
+        ClearError();
+
+        // gets the logged in user
+        var currentUser = _authenticationService.CurrentUser;
+
+        // stops if there is no user
+        if (currentUser == null)
+        {
+            SetError("You need to log in.");
+            return;
+        }
+
+        var rentalRejected = await _rentalService.RejectRentalAsync(
+            rentalId,
+            currentUser.Id);
+
+        // shows an error if the user is not the owner
+        if (!rentalRejected)
+        {
+            SetError("Only the owner can reject this rental.");
+            return;
+        }
 
         await LoadRentals();
     }

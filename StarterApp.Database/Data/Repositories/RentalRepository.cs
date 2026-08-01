@@ -3,45 +3,45 @@ using StarterApp.Database.Models;
 
 namespace StarterApp.Database.Data.Repositories;
 
-// handles rental database actions
 public class RentalRepository : IRepository<Rental>
 {
     private readonly AppDbContext _db;
 
-    // database connection
+    // gets the database
     public RentalRepository(AppDbContext db)
     {
         _db = db;
     }
 
-
-
     // gets all rentals
     public async Task<List<Rental>> GetAllAsync()
     {
         return await _db.Rentals
-            .Include(r => r.Item)
+            .Include(rental => rental.Item)
+            .Include(rental => rental.Owner)
+            .Include(rental => rental.Borrower)
             .ToListAsync();
     }
 
-
-    // gets rental with id
+    // gets one rental
     public async Task<Rental?> GetByIdAsync(int id)
     {
         return await _db.Rentals
-            .Include(r => r.Item)
-            .FirstOrDefaultAsync(r => r.Id == id);
+            .Include(rental => rental.Item)
+            .Include(rental => rental.Owner)
+            .Include(rental => rental.Borrower)
+            .FirstOrDefaultAsync(rental => rental.Id == id);
     }
 
-        // saves the rental
-        public async Task AddAsync(Rental rental)
-        {
-            _db.Rentals.Add(rental);
+    // saves a rental
+    public async Task AddAsync(Rental rental)
+    {
+        _db.Rentals.Add(rental);
 
-            await _db.SaveChangesAsync();
-        }
+        await _db.SaveChangesAsync();
+    }
 
-    // updates rental
+    // updates a rental
     public async Task UpdateAsync(Rental rental)
     {
         _db.Rentals.Update(rental);
@@ -49,7 +49,7 @@ public class RentalRepository : IRepository<Rental>
         await _db.SaveChangesAsync();
     }
 
-    // delete rental
+    // deletes a rental
     public async Task DeleteAsync(int id)
     {
         var rental = await _db.Rentals.FindAsync(id);
@@ -61,5 +61,4 @@ public class RentalRepository : IRepository<Rental>
             await _db.SaveChangesAsync();
         }
     }
-
 }

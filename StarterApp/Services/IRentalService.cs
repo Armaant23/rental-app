@@ -1,18 +1,24 @@
 using StarterApp.Database.Models;
 
-
 namespace StarterApp.Services;
 
 public interface IRentalService
 {
-
-// saves rental request
+    // saves a rental
     Task AddRentalRequestAsync(Rental rental);
+
+    // checks for another request
     Task<bool> HasExistingRequestAsync(int itemId, int borrowerId);
+
+    // gets incoming rentals
     Task<List<Rental>> GetIncomingRequestsAsync(int ownerId);
 
+    // gets outgoing rentals
     Task<List<Rental>> GetOutgoingRequestsAsync(int borrowerId);
-// approves and rejects rental request
-    Task ApproveRentalAsync(int rentalId);  
-    Task RejectRentalAsync(int rentalId);
+
+    // approves a rental
+    Task<bool> ApproveRentalAsync(int rentalId, int userId);
+
+    // rejects a rental
+    Task<bool> RejectRentalAsync(int rentalId, int userId);
 }

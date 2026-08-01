@@ -1,84 +1,102 @@
-using Microsoft.EntityFrameworkCore;
-using StarterApp.Database.Data;
+using StarterApp.Database.Data.Repositories;
 using StarterApp.Database.Models;
 
 namespace StarterApp.Services;
 
 public class RentalService : IRentalService
 {
-    private readonly AppDbContext _db;
+    private readonly IRepository<Rental> _rentalRepository;
 
-    // database connection
-    public RentalService(AppDbContext db)
+    // gets the repository
+    public RentalService(IRepository<Rental> rentalRepository)
     {
-        _db = db;
+        _rentalRepository = rentalRepository;
     }
 
-    // saves rental request
+    // saves a rental
     public async Task AddRentalRequestAsync(Rental rental)
     {
-        _db.Rentals.Add(rental);
-
-        await _db.SaveChangesAsync();
+        await _rentalRepository.AddAsync(rental);
     }
 
-    // checks if user already requested this item
+    // checks for another request
     public async Task<bool> HasExistingRequestAsync(int itemId, int borrowerId)
     {
-        return await _db.Rentals.AnyAsync(r =>
-            r.ItemId == itemId &&
-            r.BorrowerId == borrowerId &&
-            r.Status != "Rejected");
+        var rentals = await _rentalRepository.GetAllAsync();
+
+        return rentals.Any(rental =>
+            rental.ItemId == itemId &&
+            rental.BorrowerId == borrowerId &&
+            rental.Status != "Rejected");
     }
 
-    // gets requests for item owner
+    // gets incoming rentals
     public async Task<List<Rental>> GetIncomingRequestsAsync(int ownerId)
     {
-        var rentals = await _db.Rentals
-            .Include(r => r.Item)
-            .Include(r => r.Borrower)
-            .Where(r => r.OwnerId == ownerId)
-            .ToListAsync();
+        var rentals = await _rentalRepository.GetAllAsync();
 
-        return rentals;
+        return rentals
+            .Where(rental => rental.OwnerId == ownerId)
+            .ToList();
     }
 
-    // gets requests made by user
+    // gets outgoing rentals
     public async Task<List<Rental>> GetOutgoingRequestsAsync(int borrowerId)
     {
-        var rentals = await _db.Rentals
-            .Include(r => r.Item)
-            .Include(r => r.Owner)
-            .Where(r => r.BorrowerId == borrowerId)
-            .ToListAsync();
+        var rentals = await _rentalRepository.GetAllAsync();
 
-        return rentals;
+        return rentals
+            .Where(rental => rental.BorrowerId == borrowerId)
+            .ToList();
     }
 
-
-        // approves rental request
-    public async Task ApproveRentalAsync(int rentalId)
+    // approves a rental
+    public async Task<bool> ApproveRentalAsync(int rentalId, int userId)
     {
-        var rental = await _db.Rentals.FindAsync(rentalId);
+        // gets the rental
+        var rental = await _rentalRepository.GetByIdAsync(rentalId);
 
-        if (rental != null)
+        // stops if the rental is missing
+        if (rental == null)
         {
-            rental.Status = "Approved";
-
-            await _db.SaveChangesAsync();
+            return false;
         }
+
+        // checks the owner
+        if (rental.OwnerId != userId)
+        {
+            return false;
+        }
+
+        rental.Status = "Approved";
+
+        await _rentalRepository.UpdateAsync(rental);
+
+        return true;
     }
 
-    // rejects rental request
-    public async Task RejectRentalAsync(int rentalId)
+    // rejects a rental
+    public async Task<bool> RejectRentalAsync(int rentalId, int userId)
     {
-        var rental = await _db.Rentals.FindAsync(rentalId);
+        // gets the rental
+        var rental = await _rentalRepository.GetByIdAsync(rentalId);
 
-        if (rental != null)
+        // stops if the rental is missing
+        if (rental == null)
         {
-            rental.Status = "Rejected";
-
-            await _db.SaveChangesAsync();
+            return false;
         }
+
+        // checks the owner
+        if (rental.OwnerId != userId)
+        {
+            return false;
+        }
+
+        rental.Status = "Rejected";
+
+        await _rentalRepository.UpdateAsync(rental);
+
+        return true;
     }
 }

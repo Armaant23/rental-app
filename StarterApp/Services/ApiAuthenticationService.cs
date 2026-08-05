@@ -1,5 +1,8 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using StarterApp.Database.Data;
 using StarterApp.Database.Models;
 
 namespace StarterApp.Services;
@@ -7,6 +10,8 @@ namespace StarterApp.Services;
 public class ApiAuthenticationService : IAuthenticationService
 {
     private readonly HttpClient _httpClient;
+    private readonly IServiceScopeFactory _scopeFactory;
+
     private User? _currentUser;
     private readonly List<string> _roles = new();
 
@@ -18,67 +23,128 @@ public class ApiAuthenticationService : IAuthenticationService
 
     public List<string> CurrentUserRoles => _roles;
 
-    // HttpClient is injected so the service can talk to the coursework API
-    public ApiAuthenticationService(HttpClient httpClient)
+    // gets the API and database services
+    public ApiAuthenticationService(
+        HttpClient httpClient,
+        IServiceScopeFactory scopeFactory)
     {
         _httpClient = httpClient;
+        _scopeFactory = scopeFactory;
     }
 
-    // Sends the email and password to the API and stores the JWT token if login works
-    public async Task<AuthenticationResult> LoginAsync(string email, string password)
+    // logs the user in
+    public async Task<AuthenticationResult> LoginAsync(
+        string email,
+        string password)
     {
         try
         {
+            var cleanEmail = email.Trim().ToLower();
+
             var loginRequest = new
             {
-                email,
+                email = cleanEmail,
                 password
             };
 
-            var response = await _httpClient.PostAsJsonAsync("auth/token", loginRequest);
+            var response = await _httpClient.PostAsJsonAsync(
+                "auth/token",
+                loginRequest);
 
             if (!response.IsSuccessStatusCode)
             {
-                return new AuthenticationResult(false, "Invalid email or password");
+                return new AuthenticationResult(
+                    false,
+                    "Invalid email or password");
             }
 
-            var tokenResponse = await response.Content.ReadFromJsonAsync<TokenResponse>();
+            var tokenResponse =
+                await response.Content.ReadFromJsonAsync<TokenResponse>();
 
-            if (tokenResponse == null || string.IsNullOrWhiteSpace(tokenResponse.Token))
+            if (tokenResponse == null ||
+                string.IsNullOrWhiteSpace(tokenResponse.Token))
             {
-                return new AuthenticationResult(false, "Token was not returned by the API");
+                return new AuthenticationResult(
+                    false,
+                    "Token was not returned by the API");
             }
 
-            // SecureStorage is used so the JWT is not kept as plain text in the app code
-            await SecureStorage.SetAsync("jwt_token", tokenResponse.Token);
-            await SecureStorage.SetAsync("jwt_expires_at", tokenResponse.ExpiresAt.ToString("O"));
+            // saves the token
+            await SecureStorage.SetAsync(
+                "jwt_token",
+                tokenResponse.Token);
 
-            // The token is added to the default Authorization header for later API requests
+            await SecureStorage.SetAsync(
+                "jwt_expires_at",
+                tokenResponse.ExpiresAt.ToString("O"));
+
+            // adds the token to API requests
             _httpClient.DefaultRequestHeaders.Authorization =
-                new AuthenticationHeaderValue("Bearer", tokenResponse.Token);
+                new AuthenticationHeaderValue(
+                    "Bearer",
+                    tokenResponse.Token);
 
-            // The API returns the user ID, so a basic user object is created for the app session
+            // opens a database scope
+            using var scope = _scopeFactory.CreateScope();
+
+            var database =
+                scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            // finds the API user in the local database
+            var localUser = await database.Users
+                .FirstOrDefaultAsync(user =>
+                    user.Email.ToLower() == cleanEmail);
+
+            // creates a local user if one does not exist
+            if (localUser == null)
+            {
+                localUser = new User
+                {
+                    FirstName = "API",
+                    LastName = "User",
+                    Email = cleanEmail,
+                    PasswordHash = "API_AUTH",
+                    PasswordSalt = "API_AUTH",
+                    IsActive = true
+                };
+
+                database.Users.Add(localUser);
+
+                await database.SaveChangesAsync();
+            }
+
+            // uses the local database user ID
             _currentUser = new User
             {
-                Id = tokenResponse.UserId,
-                Email = email,
-                FirstName = "API",
-                LastName = "User",
-                IsActive = true
+                Id = localUser.Id,
+                FirstName = localUser.FirstName,
+                LastName = localUser.LastName,
+                Email = localUser.Email,
+                IsActive = localUser.IsActive
             };
+
+            _roles.Clear();
 
             AuthenticationStateChanged?.Invoke(this, true);
 
-            return new AuthenticationResult(true, "Login successful");
+            return new AuthenticationResult(
+                true,
+                "Login successful");
         }
         catch (Exception ex)
         {
-            return new AuthenticationResult(false, $"Login failed: {ex.Message}");
+            return new AuthenticationResult(
+                false,
+                $"Login failed: {ex.Message}");
         }
     }
 
-    // Sends registration details to the API
-    public async Task<AuthenticationResult> RegisterAsync(string firstName, string lastName, string email, string password)
+    // registers a user through the API
+    public async Task<AuthenticationResult> RegisterAsync(
+        string firstName,
+        string lastName,
+        string email,
+        string password)
     {
         try
         {
@@ -90,39 +156,49 @@ public class ApiAuthenticationService : IAuthenticationService
                 password
             };
 
-            var response = await _httpClient.PostAsJsonAsync("auth/register", registerRequest);
+            var response = await _httpClient.PostAsJsonAsync(
+                "auth/register",
+                registerRequest);
 
             if (!response.IsSuccessStatusCode)
             {
-                return new AuthenticationResult(false, "Registration failed. Check password rules or email.");
+                return new AuthenticationResult(
+                    false,
+                    "Registration failed. Check password rules or email.");
             }
 
-            return new AuthenticationResult(true, "Registration successful");
+            return new AuthenticationResult(
+                true,
+                "Registration successful");
         }
         catch (Exception ex)
         {
-            return new AuthenticationResult(false, $"Registration failed: {ex.Message}");
+            return new AuthenticationResult(
+                false,
+                $"Registration failed: {ex.Message}");
         }
     }
 
-    // Adds the JWT token to the request header if it is still valid
+    // adds the saved token to API requests
     public async Task<bool> AddTokenToRequestAsync()
     {
         var token = await SecureStorage.GetAsync("jwt_token");
-        var expiryText = await SecureStorage.GetAsync("jwt_expires_at");
 
-        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(expiryText))
+        var expiryText =
+            await SecureStorage.GetAsync("jwt_expires_at");
+
+        if (string.IsNullOrWhiteSpace(token) ||
+            string.IsNullOrWhiteSpace(expiryText))
         {
             return false;
         }
 
-        if (DateTime.TryParse(expiryText, out var expiryDate))
+        if (DateTime.TryParse(expiryText, out var expiryDate) &&
+            DateTime.UtcNow >= expiryDate)
         {
-            if (DateTime.UtcNow >= expiryDate)
-            {
-                await LogoutAsync();
-                return false;
-            }
+            await LogoutAsync();
+
+            return false;
         }
 
         _httpClient.DefaultRequestHeaders.Authorization =
@@ -130,7 +206,8 @@ public class ApiAuthenticationService : IAuthenticationService
 
         return true;
     }
-    // tests an authenticated API request using the saved JWT token
+
+    // tests an authenticated API request
     public async Task<bool> TestAuthenticatedRequestAsync()
     {
         var tokenReady = await AddTokenToRequestAsync();
@@ -144,7 +221,8 @@ public class ApiAuthenticationService : IAuthenticationService
 
         return response.IsSuccessStatusCode;
     }
-    // Clears the saved JWT token and resets the current user
+
+    // logs the user out
     public async Task LogoutAsync()
     {
         SecureStorage.Remove("jwt_token");
@@ -162,7 +240,9 @@ public class ApiAuthenticationService : IAuthenticationService
 
     public bool HasRole(string roleName)
     {
-        return _roles.Contains(roleName, StringComparer.OrdinalIgnoreCase);
+        return _roles.Contains(
+            roleName,
+            StringComparer.OrdinalIgnoreCase);
     }
 
     public bool HasAnyRole(params string[] roleNames)
@@ -175,13 +255,13 @@ public class ApiAuthenticationService : IAuthenticationService
         return roleNames.All(role => HasRole(role));
     }
 
-    // Password change is not implemented here because the API reference does not provide that endpoint
-    public Task<bool> ChangePasswordAsync(string currentPassword, string newPassword)
+    public Task<bool> ChangePasswordAsync(
+        string currentPassword,
+        string newPassword)
     {
         return Task.FromResult(false);
     }
 
-    // This matches the JSON returned from POST /auth/token
     private class TokenResponse
     {
         public string Token { get; set; } = "";

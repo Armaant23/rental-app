@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using StarterApp.Database.Data;
 using StarterApp.Database.Data.Repositories;
@@ -49,7 +50,12 @@ public static class MauiProgram
                             "https://set09102-api.b-davison.workers.dev/")
                     };
 
-                    return new ApiAuthenticationService(httpClient);
+                    var scopeFactory =
+                        serviceProvider.GetRequiredService<IServiceScopeFactory>();
+
+                    return new ApiAuthenticationService(
+                        httpClient,
+                        scopeFactory);
                 });
         }
         else

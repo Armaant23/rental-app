@@ -8,6 +8,7 @@ public partial class AddItemViewModel : BaseViewModel
 {
     private readonly IItemService _itemService;
     private readonly IAuthenticationService _authenticationService;
+    private readonly INavigationService _navigationService;
 
     // item details
     public string TitleText { get; set; } = "";
@@ -19,10 +20,12 @@ public partial class AddItemViewModel : BaseViewModel
     // gets the services
     public AddItemViewModel(
         IItemService itemService,
-        IAuthenticationService authenticationService)
+        IAuthenticationService authenticationService,
+        INavigationService navigationService)
     {
         _itemService = itemService;
         _authenticationService = authenticationService;
+        _navigationService = navigationService;
 
         Title = "Add Item";
     }
@@ -31,20 +34,23 @@ public partial class AddItemViewModel : BaseViewModel
     [RelayCommand]
     public async Task SaveItem()
     {
-        // clears the old error
         ClearError();
+
+        if (IsBusy)
+        {
+            return;
+        }
 
         // gets the logged in user
         var currentUser = _authenticationService.CurrentUser;
 
-        // stops if there is no user
         if (currentUser == null)
         {
             SetError("You need to log in.");
             return;
         }
 
-        // checks all the boxes
+        // checks all fields
         if (string.IsNullOrWhiteSpace(TitleText) ||
             string.IsNullOrWhiteSpace(Description) ||
             string.IsNullOrWhiteSpace(Category) ||
@@ -73,7 +79,28 @@ public partial class AddItemViewModel : BaseViewModel
             OwnerId = currentUser.Id
         };
 
-        // saves the item
-        await _itemService.AddItemAsync(item);
+        try
+        {
+            IsBusy = true;
+
+            // saves the item
+            await _itemService.AddItemAsync(item);
+
+            // returns to the last page
+            await _navigationService.NavigateBackAsync();
+        }
+        catch (Exception ex)
+        {
+            var message =
+                ex.InnerException?.InnerException?.Message ??
+                ex.InnerException?.Message ??
+                ex.Message;
+
+            SetError($"Item could not be saved: {message}");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 }

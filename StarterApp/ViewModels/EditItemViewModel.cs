@@ -2,7 +2,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StarterApp.Database.Models;
 using StarterApp.Services;
-using static Android.Util.EventLogTags;
 
 namespace StarterApp.ViewModels;
 
@@ -10,6 +9,7 @@ public partial class EditItemViewModel : BaseViewModel
 {
     private readonly IItemService _itemService;
     private readonly IAuthenticationService _authenticationService;
+    private readonly INavigationService _navigationService;
 
     private Item? _item;
 
@@ -32,10 +32,12 @@ public partial class EditItemViewModel : BaseViewModel
     // gets the services
     public EditItemViewModel(
         IItemService itemService,
-        IAuthenticationService authenticationService)
+        IAuthenticationService authenticationService,
+        INavigationService navigationService)
     {
         _itemService = itemService;
         _authenticationService = authenticationService;
+        _navigationService = navigationService;
 
         Title = "Edit Item";
     }
@@ -65,17 +67,21 @@ public partial class EditItemViewModel : BaseViewModel
     {
         ClearError();
 
+        if (IsBusy)
+        {
+            return;
+        }
+
         // gets the logged in user
         var currentUser = _authenticationService.CurrentUser;
 
-        // checks the user and item
         if (currentUser == null || _item == null)
         {
             SetError("Item could not be saved.");
             return;
         }
 
-        // checks the boxes
+        // checks the fields
         if (string.IsNullOrWhiteSpace(TitleText) ||
             string.IsNullOrWhiteSpace(Description) ||
             string.IsNullOrWhiteSpace(Category) ||
@@ -86,7 +92,8 @@ public partial class EditItemViewModel : BaseViewModel
         }
 
         // checks the price
-        if (!decimal.TryParse(PriceText, out decimal price) || price <= 0)
+        if (!decimal.TryParse(PriceText, out decimal price) ||
+            price <= 0)
         {
             SetError("Enter a valid price.");
             return;
@@ -98,15 +105,31 @@ public partial class EditItemViewModel : BaseViewModel
         _item.Category = Category;
         _item.PricePerDay = price;
 
-        // saves the item
-        var itemUpdated = await _itemService.UpdateItemAsync(
-            _item,
-            currentUser.Id);
-
-        // shows an error if the user is not the owner
-        if (!itemUpdated)
+        try
         {
-            SetError("Only the owner can edit this item.");
+            IsBusy = true;
+
+            // saves the item
+            var itemUpdated = await _itemService.UpdateItemAsync(
+                _item,
+                currentUser.Id);
+
+            if (!itemUpdated)
+            {
+                SetError("Only the owner can edit this item.");
+                return;
+            }
+
+            // goes back after saving
+            await _navigationService.NavigateBackAsync();
+        }
+        catch (Exception ex)
+        {
+            SetError($"Item could not be saved: {ex.Message}");
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 }

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <ContentPage
+    x:Class="StarterApp.Views.RentalsPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    x:Class="StarterApp.Views.RentalsPage"
     Title="Rentals">
 
     <ScrollView>
@@ -11,18 +11,25 @@
         <VerticalStackLayout Padding="20" Spacing="18">
 
             <Label
-                Text="Rental Requests"
+                FontAttributes="Bold"
                 FontSize="26"
-                FontAttributes="Bold" />
+                Text="Rental Requests" />
+
+            <!-- shows errors -->
+            <Label
+                IsVisible="{Binding HasError}"
+                Text="{Binding ErrorMessage}"
+                TextColor="Red" />
 
             <!-- incoming requests -->
             <Label
-                Text="Incoming"
+                FontAttributes="Bold"
                 FontSize="20"
-                FontAttributes="Bold" />
+                Text="Incoming" />
 
             <CollectionView ItemsSource="{Binding IncomingRentals}">
                 <CollectionView.ItemTemplate>
+
                     <DataTemplate>
 
                         <Frame Margin="0,8,0,0" Padding="12">
@@ -30,28 +37,27 @@
                             <VerticalStackLayout Spacing="6">
 
                                 <Label
-                                    Text="{Binding Item.Title}"
                                     FontAttributes="Bold"
-                                    FontSize="16" />
+                                    FontSize="16"
+                                    Text="{Binding Item.Title}" />
 
-                                <Label
-                                    Text="{Binding Status}" />
+                                <Label Text="{Binding Status}" />
 
                                 <HorizontalStackLayout Spacing="10">
 
                                     <Button
-                                        Text="Approve"
                                         BackgroundColor="DarkGreen"
-                                        TextColor="White"
-                                        Clicked="ApproveButton_Clicked"
-                                        CommandParameter="{Binding Id}" />
+                                        Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.ApproveRentalCommand}"
+                                        CommandParameter="{Binding Id}"
+                                        Text="Approve"
+                                        TextColor="White" />
 
                                     <Button
-                                        Text="Reject"
                                         BackgroundColor="DarkRed"
-                                        TextColor="White"
-                                        Clicked="RejectButton_Clicked"
-                                        CommandParameter="{Binding Id}" />
+                                        Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.RejectRentalCommand}"
+                                        CommandParameter="{Binding Id}"
+                                        Text="Reject"
+                                        TextColor="White" />
 
                                 </HorizontalStackLayout>
 
@@ -60,18 +66,20 @@
                         </Frame>
 
                     </DataTemplate>
+
                 </CollectionView.ItemTemplate>
             </CollectionView>
 
             <!-- outgoing requests -->
             <Label
-                Text="Outgoing"
-                FontSize="20"
+                Margin="0,15,0,0"
                 FontAttributes="Bold"
-                Margin="0,15,0,0" />
+                FontSize="20"
+                Text="Outgoing" />
 
             <CollectionView ItemsSource="{Binding OutgoingRentals}">
                 <CollectionView.ItemTemplate>
+
                     <DataTemplate>
 
                         <Frame Margin="0,8,0,0" Padding="12">
@@ -79,18 +87,18 @@
                             <VerticalStackLayout Spacing="4">
 
                                 <Label
-                                    Text="{Binding Item.Title}"
                                     FontAttributes="Bold"
-                                    FontSize="16" />
+                                    FontSize="16"
+                                    Text="{Binding Item.Title}" />
 
-                                <Label
-                                    Text="{Binding Status}" />
+                                <Label Text="{Binding Status}" />
 
                             </VerticalStackLayout>
 
                         </Frame>
 
                     </DataTemplate>
+
                 </CollectionView.ItemTemplate>
             </CollectionView>
 

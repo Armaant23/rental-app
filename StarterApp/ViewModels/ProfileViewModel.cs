@@ -1,3 +1,4 @@
+
 /// @file ProfileViewModel.cs
 /// @brief User profile management view model
 /// @author StarterApp Development Team

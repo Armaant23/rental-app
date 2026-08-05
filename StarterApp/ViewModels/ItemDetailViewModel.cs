@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.Input;
 using StarterApp.Database.Models;
 using StarterApp.Services;
+using StarterApp.Views;
 
 namespace StarterApp.ViewModels;
 
@@ -9,6 +10,7 @@ public partial class ItemDetailViewModel : BaseViewModel
     private readonly IItemService _itemService;
     private readonly IRentalService _rentalService;
     private readonly IAuthenticationService _authenticationService;
+    private readonly INavigationService _navigationService;
 
     private Item? _itemData;
 
@@ -22,11 +24,13 @@ public partial class ItemDetailViewModel : BaseViewModel
     public ItemDetailViewModel(
         IItemService itemService,
         IRentalService rentalService,
-        IAuthenticationService authenticationService)
+        IAuthenticationService authenticationService,
+        INavigationService navigationService)
     {
         _itemService = itemService;
         _rentalService = rentalService;
         _authenticationService = authenticationService;
+        _navigationService = navigationService;
 
         Title = "Item Details";
     }
@@ -98,6 +102,26 @@ public partial class ItemDetailViewModel : BaseViewModel
         await _rentalService.AddRentalRequestAsync(rental);
     }
 
+    // opens the edit page
+    [RelayCommand]
+    public async Task EditItem()
+    {
+        if (ItemData == null)
+        {
+            SetError("Item not found.");
+            return;
+        }
+
+        var details = new Dictionary<string, object>
+        {
+            { "itemId", ItemData.Id }
+        };
+
+        await _navigationService.NavigateToAsync(
+            nameof(EditItemPage),
+            details);
+    }
+
     // deletes the item
     [RelayCommand]
     public async Task DeleteItem()
@@ -119,10 +143,14 @@ public partial class ItemDetailViewModel : BaseViewModel
             ItemData.Id,
             currentUser.Id);
 
-        // shows an error if the user is not the owner
+        // stops if the user is not the owner
         if (!itemDeleted)
         {
             SetError("Only the owner can delete this item.");
+            return;
         }
+
+        // goes back
+        await _navigationService.NavigateBackAsync();
     }
 }

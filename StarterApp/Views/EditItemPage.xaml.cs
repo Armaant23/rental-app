@@ -2,24 +2,26 @@ using StarterApp.ViewModels;
 
 namespace StarterApp.Views;
 
-public partial class EditItemPage : ContentPage
+public partial class EditItemPage : ContentPage, IQueryAttributable
 {
     private readonly EditItemViewModel _viewModel;
 
-    // connects page to viewmodel
+    // gets the viewmodel
     public EditItemPage(EditItemViewModel viewModel)
     {
         InitializeComponent();
 
         _viewModel = viewModel;
-
         BindingContext = _viewModel;
     }
 
-    // loads selected item
-    public async Task LoadItem(int itemId)
+    // loads the item from navigation
+    public async void ApplyQueryAttributes(
+        IDictionary<string, object> query)
     {
-        await _viewModel.LoadItem(itemId);
+        if (query.TryGetValue("itemId", out var itemId))
+        {
+            await _viewModel.LoadItem((int)itemId);
+        }
     }
-
 }

@@ -1,61 +1,116 @@
 using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using StarterApp.Database.Models;
 using StarterApp.Services;
 
 namespace StarterApp.ViewModels;
 
-public class RentalsViewModel : BaseViewModel
+public partial class RentalsViewModel : BaseViewModel
 {
     private readonly IRentalService _rentalService;
+    private readonly IAuthenticationService _authenticationService;
 
-    public ObservableCollection<Rental> IncomingRentals { get; set; } = new();
+    [ObservableProperty]
+    private ObservableCollection<Rental> incomingRentals = new();
 
-    public ObservableCollection<Rental> OutgoingRentals { get; set; } = new();
+    [ObservableProperty]
+    private ObservableCollection<Rental> outgoingRentals = new();
 
-    // connects rental service
-    public RentalsViewModel(IRentalService rentalService)
+    // gets the services
+    public RentalsViewModel(
+        IRentalService rentalService,
+        IAuthenticationService authenticationService)
     {
         _rentalService = rentalService;
+        _authenticationService = authenticationService;
 
         Title = "Rentals";
     }
 
-
-
-// loads rental requests
+    // loads the rentals
     public async Task LoadRentals()
     {
-        IncomingRentals.Clear();
-        OutgoingRentals.Clear();
+        ClearError();
 
-        var incoming = await _rentalService.GetIncomingRequestsAsync(1);
-        var outgoing = await _rentalService.GetOutgoingRequestsAsync(1);
+        // gets the logged in user
+        var currentUser = _authenticationService.CurrentUser;
 
-        foreach (var rental in incoming)
+        if (currentUser == null)
         {
-            IncomingRentals.Add(rental);
+            SetError("You need to log in.");
+            return;
         }
 
-        foreach (var rental in outgoing)
-        {
-            OutgoingRentals.Add(rental);
-        }
+        // gets the correct rentals
+        var incoming =
+            await _rentalService.GetIncomingRequestsAsync(currentUser.Id);
+
+        var outgoing =
+            await _rentalService.GetOutgoingRequestsAsync(currentUser.Id);
+
+        // replaces the lists so the page refreshes
+        IncomingRentals =
+            new ObservableCollection<Rental>(incoming);
+
+        OutgoingRentals =
+            new ObservableCollection<Rental>(outgoing);
     }
 
-
-     // approve rental request
+    // approves a rental
+    [RelayCommand]
     public async Task ApproveRental(int rentalId)
     {
-        await _rentalService.ApproveRentalAsync(rentalId);
+        ClearError();
+
+        // gets the logged in user
+        var currentUser = _authenticationService.CurrentUser;
+
+        if (currentUser == null)
+        {
+            SetError("You need to log in.");
+            return;
+        }
+
+        var rentalApproved =
+            await _rentalService.ApproveRentalAsync(
+                rentalId,
+                currentUser.Id);
+
+        if (!rentalApproved)
+        {
+            SetError("Only the owner can approve this rental.");
+            return;
+        }
 
         await LoadRentals();
     }
 
-
-    // reject rental request
+    // rejects a rental
+    [RelayCommand]
     public async Task RejectRental(int rentalId)
     {
-        await _rentalService.RejectRentalAsync(rentalId);
+        ClearError();
+
+        // gets the logged in user
+        var currentUser = _authenticationService.CurrentUser;
+
+        if (currentUser == null)
+        {
+            SetError("You need to log in.");
+            return;
+        }
+
+        var rentalRejected =
+            await _rentalService.RejectRentalAsync(
+                rentalId,
+                currentUser.Id);
+
+        if (!rentalRejected)
+        {
+            SetError("Only the owner can reject this rental.");
+            return;
+        }
 
         await LoadRentals();
     }

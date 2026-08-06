@@ -13,7 +13,7 @@
 .DS_Store
 Thumbs.db
 
-# Docker volumes (if using bind mounts for data)
+# Docker volumes
 postgres_data/
 
 # .NET build outputs
@@ -29,3 +29,11 @@ postgres_data/
 *.userosscache
 *.sln.docstates
 
+# Visual Studio files
+.vs/
+
+# Test and coverage output
+CoverageReport/
+CoverageReportCore/
+CoverageReportFinal/
+**/TestResults/

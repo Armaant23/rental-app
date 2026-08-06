@@ -1,13 +1,17 @@
-name: Build
+name: Build and Test
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
+      - resit
   pull_request:
-    branches: [ main ]
+    branches:
+      - main
+      - resit
 
 jobs:
-  build:
+  build-and-test:
     runs-on: ubuntu-latest
 
     steps:
@@ -19,11 +23,17 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Install MAUI Android workload
-        run: dotnet workload install maui-android
+      - name: Restore projects
+        run: dotnet restore StarterApp.Test/StarterApp.Test.csproj
 
-      - name: Restore
-        run: dotnet restore StarterApp.sln
+      - name: Build Core project
+        run: dotnet build StarterApp.Core/StarterApp.Core.csproj --configuration Release --no-restore
 
-      - name: Build database projects
-        run: dotnet build StarterApp.Database/StarterApp.Database.csproj --configuration Debug --no-restore
+      - name: Build Database project
+        run: dotnet build StarterApp.Database/StarterApp.Database.csproj --configuration Release --no-restore
+
+      - name: Build Test project
+        run: dotnet build StarterApp.Test/StarterApp.Test.csproj --configuration Release --no-restore
+
+      - name: Run tests
+        run: dotnet test StarterApp.Test/StarterApp.Test.csproj --configuration Release --no-build --verbosity normal

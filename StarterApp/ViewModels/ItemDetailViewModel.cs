@@ -1,13 +1,16 @@
+using CommunityToolkit.Mvvm.Input;
 using StarterApp.Database.Models;
 using StarterApp.Services;
-using CommunityToolkit.Mvvm.Input;
+using StarterApp.Views;
 
 namespace StarterApp.ViewModels;
+
 public partial class ItemDetailViewModel : BaseViewModel
 {
     private readonly IItemService _itemService;
     private readonly IRentalService _rentalService;
-
+    private readonly IAuthenticationService _authenticationService;
+    private readonly INavigationService _navigationService;
 
     private Item? _itemData;
 
@@ -16,68 +19,138 @@ public partial class ItemDetailViewModel : BaseViewModel
         get => _itemData;
         set => SetProperty(ref _itemData, value);
     }
-    // connects from services to viewmodel
-    public ItemDetailViewModel(IItemService itemService, IRentalService rentalService)
+
+    // gets the services
+    public ItemDetailViewModel(
+        IItemService itemService,
+        IRentalService rentalService,
+        IAuthenticationService authenticationService,
+        INavigationService navigationService)
     {
         _itemService = itemService;
         _rentalService = rentalService;
+        _authenticationService = authenticationService;
+        _navigationService = navigationService;
 
         Title = "Item Details";
     }
 
-    // load chosen item
+    // loads the item
     public async Task LoadItem(int itemId)
     {
+        ClearError();
+
         ItemData = await _itemService.GetItemByIdAsync(itemId);
+
+        if (ItemData == null)
+        {
+            SetError("Item not found.");
+        }
     }
 
-
-
-// request to rent item
-[RelayCommand]
-public async Task RequestRental()
-
-{
-    if (ItemData != null)
+    // requests the item
+    [RelayCommand]
+    public async Task RequestRental()
     {
-        var borrowerId = 1;
+        ClearError();
 
-        var alreadyRequested = await _rentalService.HasExistingRequestAsync(ItemData.Id, borrowerId);
+        // gets the logged in user
+        var currentUser = _authenticationService.CurrentUser;
 
-        if (alreadyRequested)
+        // checks the user and item
+        if (currentUser == null || ItemData == null)
         {
+            SetError("Rental could not be requested.");
             return;
         }
 
-        // basic 1 day rental
+        // stops the owner renting their own item
+        if (ItemData.OwnerId == currentUser.Id)
+        {
+            SetError("You cannot rent your own item.");
+            return;
+        }
+
+        // checks for another request
+        var alreadyRequested = await _rentalService.HasExistingRequestAsync(
+            ItemData.Id,
+            currentUser.Id);
+
+        if (alreadyRequested)
+        {
+            SetError("You already requested this item.");
+            return;
+        }
+
+        // makes a one day rental
         var startDate = DateTime.UtcNow;
         var endDate = startDate.AddDays(1);
 
-        // works out rental price
-        var totalPrice = ItemData.PricePerDay * 1;
-
+        // makes the rental
         var rental = new Rental
         {
             ItemId = ItemData.Id,
             OwnerId = ItemData.OwnerId,
-            BorrowerId = borrowerId,
+            BorrowerId = currentUser.Id,
             StartDate = startDate,
             EndDate = endDate,
-            TotalPrice = totalPrice,
+            TotalPrice = ItemData.PricePerDay,
             Status = "Requested"
         };
 
+        // saves the rental
         await _rentalService.AddRentalRequestAsync(rental);
     }
-}
 
+    // opens the edit page
+    [RelayCommand]
+    public async Task EditItem()
+    {
+        if (ItemData == null)
+        {
+            SetError("Item not found.");
+            return;
+        }
 
-    // delete current item
+        var details = new Dictionary<string, object>
+        {
+            { "itemId", ItemData.Id }
+        };
+
+        await _navigationService.NavigateToAsync(
+            nameof(EditItemPage),
+            details);
+    }
+
+    // deletes the item
+    [RelayCommand]
     public async Task DeleteItem()
     {
-        if (ItemData != null)
+        ClearError();
+
+        // gets the logged in user
+        var currentUser = _authenticationService.CurrentUser;
+
+        // checks the user and item
+        if (currentUser == null || ItemData == null)
         {
-            await _itemService.DeleteItemAsync(ItemData.Id);
+            SetError("Item could not be deleted.");
+            return;
         }
+
+        // deletes the item
+        var itemDeleted = await _itemService.DeleteItemAsync(
+            ItemData.Id,
+            currentUser.Id);
+
+        // stops if the user is not the owner
+        if (!itemDeleted)
+        {
+            SetError("Only the owner can delete this item.");
+            return;
+        }
+
+        // goes back
+        await _navigationService.NavigateBackAsync();
     }
 }

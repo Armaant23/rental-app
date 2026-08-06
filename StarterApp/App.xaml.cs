@@ -1,35 +1,48 @@
-﻿using StarterApp.ViewModels;
+﻿using StarterApp.Views;
 
 namespace StarterApp;
 
 public partial class App : Application
 {
-	private readonly IServiceProvider _serviceProvider;
-	public App(IServiceProvider serviceProvider)
-	{
-		_serviceProvider = serviceProvider;
-		InitializeComponent();
+    private readonly IServiceProvider _serviceProvider;
 
-		Routing.RegisterRoute(nameof(Views.MainPage), typeof(Views.MainPage));
-		Routing.RegisterRoute(nameof(Views.LoginPage), typeof(Views.LoginPage));
-		Routing.RegisterRoute(nameof(Views.RegisterPage), typeof(Views.RegisterPage));
-		Routing.RegisterRoute(nameof(Views.UserListPage), typeof(Views.UserListPage));
-		Routing.RegisterRoute(nameof(Views.UserDetailPage), typeof(Views.UserDetailPage));
-		Routing.RegisterRoute(nameof(Views.TempPage), typeof(Views.TempPage));
-	}
+    // gets the services
+    public App(IServiceProvider serviceProvider)
+    {
+        _serviceProvider = serviceProvider;
 
-	protected override Window CreateWindow(IActivationState? activationState)
-	{
-		// var window = base.CreateWindow(activationState);
-		// window.Page = new AppShell();
+        InitializeComponent();
 
-		var shell = _serviceProvider.GetService<AppShell>();
-		if (shell == null)
-		{
-			// Handle the error if AppShell could not be resolved
-			throw new InvalidOperationException("AppShell could not be resolved from the service provider.");
-		}
-		var window = new Window(shell);
-		return window;
-	}
+        // page routes
+        Routing.RegisterRoute(nameof(MainPage), typeof(MainPage));
+        Routing.RegisterRoute(nameof(LoginPage), typeof(LoginPage));
+        Routing.RegisterRoute(nameof(RegisterPage), typeof(RegisterPage));
+        Routing.RegisterRoute(nameof(UserListPage), typeof(UserListPage));
+        Routing.RegisterRoute(nameof(UserDetailPage), typeof(UserDetailPage));
+        Routing.RegisterRoute(nameof(TempPage), typeof(TempPage));
+
+        // item routes
+        Routing.RegisterRoute(nameof(ItemListPage), typeof(ItemListPage));
+        Routing.RegisterRoute(nameof(ItemDetailPage), typeof(ItemDetailPage));
+        Routing.RegisterRoute(nameof(AddItemPage), typeof(AddItemPage));
+        Routing.RegisterRoute(nameof(EditItemPage), typeof(EditItemPage));
+
+        // rental route
+        Routing.RegisterRoute(nameof(RentalsPage), typeof(RentalsPage));
+    }
+
+    protected override Window CreateWindow(
+        IActivationState? activationState)
+    {
+        // gets the app shell
+        var shell = _serviceProvider.GetService<AppShell>();
+
+        if (shell == null)
+        {
+            throw new InvalidOperationException(
+                "AppShell could not be loaded.");
+        }
+
+        return new Window(shell);
+    }
 }

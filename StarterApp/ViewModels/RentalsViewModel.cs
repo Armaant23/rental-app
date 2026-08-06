@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StarterApp.Database.Models;
 using StarterApp.Services;
@@ -10,9 +11,11 @@ public partial class RentalsViewModel : BaseViewModel
     private readonly IRentalService _rentalService;
     private readonly IAuthenticationService _authenticationService;
 
-    public ObservableCollection<Rental> IncomingRentals { get; set; } = new();
+    [ObservableProperty]
+    private ObservableCollection<Rental> incomingRentals = new();
 
-    public ObservableCollection<Rental> OutgoingRentals { get; set; } = new();
+    [ObservableProperty]
+    private ObservableCollection<Rental> outgoingRentals = new();
 
     // gets the services
     public RentalsViewModel(
@@ -33,15 +36,11 @@ public partial class RentalsViewModel : BaseViewModel
         // gets the logged in user
         var currentUser = _authenticationService.CurrentUser;
 
-        // stops if there is no user
         if (currentUser == null)
         {
             SetError("You need to log in.");
             return;
         }
-
-        IncomingRentals.Clear();
-        OutgoingRentals.Clear();
 
         // gets the correct rentals
         var incoming =
@@ -50,15 +49,12 @@ public partial class RentalsViewModel : BaseViewModel
         var outgoing =
             await _rentalService.GetOutgoingRequestsAsync(currentUser.Id);
 
-        foreach (var rental in incoming)
-        {
-            IncomingRentals.Add(rental);
-        }
+        // replaces the lists so the page refreshes
+        IncomingRentals =
+            new ObservableCollection<Rental>(incoming);
 
-        foreach (var rental in outgoing)
-        {
-            OutgoingRentals.Add(rental);
-        }
+        OutgoingRentals =
+            new ObservableCollection<Rental>(outgoing);
     }
 
     // approves a rental

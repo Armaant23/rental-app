@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\StarterApp.Core\StarterApp.Core.csproj" />
     <ProjectReference Include="..\StarterApp.Database\StarterApp.Database.csproj" />
   </ItemGroup>
 
